@@ -2699,6 +2699,18 @@ app.get('/api/cron/dailyshop', async (req, res, next) => {
     let wishlistSent = 0;
     const okLines = [];
     const failLines = [];
+    // Failures that should ping the admin. "No mutual guilds" / "DMs closed"
+    // (Discord 50278 / 50007) are user-side, so they get logged without a ping.
+    let pingFail = false;
+    const pushDailyFail = (discordId, err) => {
+      const msg = String(err);
+      if (/\b5027[0-9]\b|\b50007\b|Cannot send messages to this user/.test(msg)) {
+        failLines.push(`Daily shop failed: ${dcLog.userMention(discordId)} has no DMs enabled`);
+      } else {
+        pingFail = true;
+        failLines.push(`Daily shop failed for ${dcLog.userMention(discordId)}: ${msg.slice(0, 200)}`);
+      }
+    };
     const rotationDeadline = t0 + ROTATION_WAIT_MS;
     const processUser = async (discordId) => {
       users++;
@@ -2876,12 +2888,12 @@ app.get('/api/cron/dailyshop', async (req, res, next) => {
           }
         }
         if (userSent > 0) okLines.push(`Daily shop sent to ${dcLog.userMention(discordId)} for ${userSent} account(s).`);
-        if (userFail) failLines.push(`Daily shop failed for ${dcLog.userMention(discordId)}: ${String(userFail).slice(0, 200)}`);
+        if (userFail) pushDailyFail(discordId, userFail);
       } catch (e) {
         failed++;
         const msg = (e && e.message) || e;
         console.warn(`[dailyshop] user ${discordId} failed: ${msg}`);
-        failLines.push(`Daily shop failed for ${dcLog.userMention(discordId)}: ${String(msg).slice(0, 200)}`);
+        pushDailyFail(discordId, msg);
       }
     };
     await runPool([...ids], DAILY_CONCURRENCY, processUser);
@@ -2916,7 +2928,7 @@ app.get('/api/cron/dailyshop', async (req, res, next) => {
           { name: 'Wishlist alerts', value: String(wishlistSent) },
           { name: 'Took', value: `${sec}s` },
         ],
-        ping: failLines.length > 0,
+        ping: pingFail,
       });
     }
     res.json({ ok: true, users, sent, skipped, failed, nmSent, wishlistSent, ms: Date.now() - t0 });

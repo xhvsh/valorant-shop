@@ -1219,7 +1219,6 @@
     if (a.is_default) chips.appendChild(h("span", { class: "chip main" }, iconEl("crown"), "Main"));
     if (a.shared) chips.appendChild(h("span", { class: "chip shared" }, iconEl("share"), a.sharedBy && a.sharedBy.name ? `From ${a.sharedBy.name}` : "Shared"));
     const store = S.store[a.puuid];
-    if (storeHasNm(store)) chips.appendChild(h("span", { class: "chip night" }, iconEl("moon"), "Night Market"));
 
     card.appendChild(
       h("div", { class: "acct-card-top" },
