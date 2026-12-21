@@ -1087,13 +1087,11 @@
             h("button", { class: "btn", type: "button", onclick: openAddOwn }, iconEl("plus"), "Add Riot account"),
             h("button", { class: "btn btn-ghost", type: "button", onclick: openImport }, iconEl("share"), "Import shared")))
       );
-      maybePromo(view);
       return;
     }
 
     view.appendChild(h("div", { class: "summary", id: "summary" }));
     renderSummary();
-    maybePromo(view);
 
     const grid = h("div", { class: "acct-grid" });
     for (const a of accts) grid.appendChild(accountCardEl(a));
@@ -1141,29 +1139,6 @@
     );
   }
 
-  const PROMO_HIDE_KEY = "vs.addApp.hidden";
-  function promoHidden() {
-    try { return localStorage.getItem(PROMO_HIDE_KEY) === "1"; } catch { return false; }
-  }
-  function maybePromo(view) {
-    if (promoHidden()) return;
-    const promo = h("div", { class: "promo" },
-      iconEl("terminal"),
-      h("div", { class: "promo-text" },
-        h("b", { text: "Get valorant shop on Discord" }),
-        h("span", { text: "Run /shop, /rank and /share anywhere, and receive your alerts as DMs." })),
-      h("div", { class: "promo-actions" },
-        h("button", { class: "btn sm", type: "button", onclick: () => openInstall("user") }, "Add App"),
-        h("button", { class: "btn btn-ghost sm", type: "button", onclick: () => openInstall("guild") }, "Add to server"),
-        h("button", {
-          class: "icon-btn sm", type: "button", "aria-label": "Dismiss", title: "Dismiss",
-          onclick: () => {
-            try { localStorage.setItem(PROMO_HIDE_KEY, "1"); } catch { /* storage blocked */ }
-            promo.remove();
-          },
-        }, iconEl("x"))));
-    view.appendChild(promo);
-  }
 
   // Live countdown; the global ticker rewrites every [data-until] each second.
   function countdownEl(at, cls, prefix, suffix) {
@@ -1439,7 +1414,7 @@
     const tabs = [
       { id: "daily", label: "Daily shop", icon: "bag" },
       { id: "acc", label: "Accessories", icon: "sparkle" },
-      { id: "nm", label: "Night Market", icon: "moon", night: true, dot: nmOpen, disabled: store && !nmOpen },
+      { id: "nm", label: "Night Market", icon: "moon", night: true, disabled: store && !nmOpen },
       { id: "collection", label: "Collection", icon: "box" },
       { id: "loadout", label: "Loadout", icon: "shield" },
       { id: "mastery", label: "Agent mastery", icon: "trophy" },
@@ -1469,7 +1444,7 @@
         href: acctHref(a.puuid, t.id),
         role: "tab",
         "aria-selected": on ? "true" : "false",
-      }, iconEl(t.icon), t.label, t.dot ? h("span", { class: "dot", title: "Night Market is open" }) : null);
+      }, iconEl(t.icon), t.label);
       nav.appendChild(link);
     }
     nav.scrollLeft = scroll;
@@ -1530,6 +1505,19 @@
     const tools = h("div", { class: "panel-tools" });
     head.appendChild(tools);
     box.appendChild(head);
+    // Quick DM toggle for this shop (same setting as the DM alerts tab).
+    if (view === "daily" || view === "acc") {
+      const kind = view === "daily" ? "shop" : "accessory";
+      const label = view === "daily" ? "DM daily shop" : "DM accessory shop";
+      tools.appendChild(
+        h("label", { class: "dm-toggle", title: `Get this shop as a Discord DM when it resets` },
+          iconEl("bell"), h("span", { text: label }),
+          switchEl(Boolean(a.alerts && a.alerts[kind]), label, (on) => {
+            a.alerts = { ...(a.alerts || {}), [kind]: on };
+            patchPrefs({ accounts: { [a.puuid]: { [kind]: on } } }).then(() => toast(`${titles[view]} DMs ${on ? "on" : "off"}.`, "ok"), () => {});
+          }))
+      );
+    }
 
     if (!store) {
       if (S.storeError[a.puuid] && !S.storePending[a.puuid]) {
@@ -2965,7 +2953,7 @@
     box.appendChild(rows);
     box.appendChild(
       h("div", { class: "tip", style: "margin-top:14px" }, iconEl("bell"),
-        h("span", null, "Night Market and new bundle alerts are global, find them in ", h("a", { href: path("/settings"), text: "Settings" }), ". DMs need the Discord app: ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); openInstall("user"); } , text: "add it here" }), "."))
+        h("span", null, "Night Market and new bundle alerts are global, find them in ", h("a", { href: path("/settings"), text: "Settings" }), "."))
     );
     if (!S.wlLoaded || S.wishlist.daily.length + S.wishlist.accessory.length === 0) {
       box.appendChild(h("div", { class: "tip", style: "margin-top:8px" }, iconEl("star"), h("span", null, "Wishlist alerts need items on your ", h("a", { href: path("/wishlist"), text: "wishlist" }), ".")));
@@ -4438,9 +4426,8 @@
     right.appendChild(h("div", { class: "section-title", text: "Discord app" }));
     right.appendChild(
       h("div", { class: "rows" },
-        h("div", { class: "row" }, iconEl("terminal"), h("div", { class: "row-text" }, h("b", { text: "Add valorant shop to Discord" }), h("span", { text: "Needed for slash commands and DMs." })),
+        h("div", { class: "row" }, iconEl("terminal"), h("div", { class: "row-text" }, h("b", { text: "Add valorant shop to a server" }), h("span", { text: "Use the slash commands in a server too." })),
           h("div", { class: "page-actions" },
-            h("button", { class: "btn sm", type: "button", onclick: () => openInstall("user") }, "Add App"),
             h("button", { class: "btn btn-ghost sm", type: "button", onclick: () => openInstall("guild") }, "Server"))))
     );
     const cmds = [
@@ -4889,7 +4876,6 @@
     // stream in behind skeletons, so a slow Riot call never holds first paint.
     $("splash").hidden = true;
     $("app").hidden = false;
-    $("installBtn").hidden = false;
     renderSidebar();
     render();
     startTicker();

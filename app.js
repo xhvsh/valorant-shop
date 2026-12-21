@@ -283,7 +283,10 @@ app.get('/auth/discord', (req, res) => {
       client_id: DISCORD_CLIENT_ID,
       redirect_uri: oauthRedirectUri(req),
       response_type: 'code',
-      scope: 'identify',
+      // Login also user-installs the app, so DMs and slash commands work
+      // without a separate "Add App" step.
+      integration_type: '1',
+      scope: 'identify applications.commands',
       state,
     });
   req.session.save(() => res.redirect(url));
@@ -2678,6 +2681,8 @@ async function runPool(list, limit, fn) {
   await Promise.all(Array.from({ length: Math.min(limit, list.length) }, worker));
 }
 
+const DM_CLOSED_RE = /\b5027[0-9]\b|\b50007\b|Cannot send messages to this user/;
+
 app.get('/api/cron/dailyshop', async (req, res, next) => {
   try {
     if (!cronAuthorized(req)) return res.status(403).json({ error: 'forbidden' });
@@ -2704,7 +2709,7 @@ app.get('/api/cron/dailyshop', async (req, res, next) => {
     let pingFail = false;
     const pushDailyFail = (discordId, err) => {
       const msg = String(err);
-      if (/\b5027[0-9]\b|\b50007\b|Cannot send messages to this user/.test(msg)) {
+      if (DM_CLOSED_RE.test(msg)) {
         failLines.push(`Daily shop failed: ${dcLog.userMention(discordId)} has no DMs enabled`);
       } else {
         pingFail = true;
@@ -2762,7 +2767,17 @@ app.get('/api/cron/dailyshop', async (req, res, next) => {
               skipped++;
               continue;
             }
-            await sendDirectMessage(discordId, payload, files);
+            try {
+              await sendDirectMessage(discordId, payload, files);
+            } catch (sendErr) {
+              // DMs closed / no mutual guild: mark this rotation as handled so
+              // later cron triggers today don't retry; the next rotation tries again.
+              if (DM_CLOSED_RE.test(String((sendErr && sendErr.message) || sendErr))) {
+                if (shopDue) await storage.kvSet(shopKey, { at: rotAt }, 3 * 24 * 60 * 60 * 1000).catch(() => {});
+                if (accDue) await storage.kvSet(accKey, { at: accRot }, 14 * 24 * 60 * 60 * 1000).catch(() => {});
+              }
+              throw sendErr;
+            }
             sent++;
             userSent++;
             if (shopDue) await storage.kvSet(shopKey, { at: rotAt }, 3 * 24 * 60 * 60 * 1000).catch(() => {});

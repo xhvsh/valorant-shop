@@ -1159,7 +1159,6 @@ html { scrollbar-color: var(--line-2) var(--bg); scrollbar-width: thin; }
 }
 .tab.is-night.is-active::after { background: var(--night); }
 .tab.is-disabled { color: var(--text-3); }
-.tab .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--night); box-shadow: 0 0 8px var(--night); }
 
 .panel-head {
   display: flex;
@@ -2769,3 +2768,5 @@ div.mas-pick.sk { height: 48px; cursor: default; }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm-1 2h2v2h2v2h-2v2H9v-2H7V9h2z'/%3E%3C/svg%3E") center / contain no-repeat;
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm-1 2h2v2h2v2h-2v2H9v-2H7V9h2z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .mas-tile.is-previewable:hover::after, .mas-tile.is-previewable:focus-visible::after { background: var(--a); }
+.dm-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; border: 1px solid var(--line, rgba(255,255,255,.1)); border-radius: 8px; font-size: 12.5px; color: var(--text-2, inherit); cursor: pointer; user-select: none; }
+.dm-toggle .i { width: 14px; height: 14px; }
